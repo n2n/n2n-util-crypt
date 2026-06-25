@@ -1,7 +1,7 @@
 {
 	"name" : "n2n/n2n-util-crypt",
 	"type" : "library",
-	"description" : "cryüt support for n2n framework",
+	"description" : "crypt support for n2n framework",
 	"keywords" : [
 		"n2n",
 		"openssl"
