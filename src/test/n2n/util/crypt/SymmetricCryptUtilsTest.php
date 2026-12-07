@@ -6,9 +6,9 @@ use n2n\util\crypt\symmetric\SymmetricCryptUtils;
 use n2n\util\crypt\symmetric\EncryptedSecret;
 use n2n\util\crypt\symmetric\SymmetricAlgorithm;
 use n2n\util\crypt\ex\DecryptionFailedException;
-use n2n\util\type\attrs\InvalidAttributeException;
-use n2n\util\type\attrs\MissingAttributeFieldException;
-use n2n\util\type\attrs\AttributesException;
+use n2n\util\attr\InvalidAttributeException;
+use n2n\util\attr\MissingAttributeFieldException;
+use n2n\util\attr\AttributesException;
 use n2n\util\crypt\PlainSecret;
 
 class SymmetricCryptUtilsTest extends TestCase {
