@@ -7,11 +7,11 @@ use n2n\util\ex\IllegalStateException;
 class TokenUtils {
 
 	/**
-	 * Creates cryptographically secure random code
+	 * Creates cryptographically secure random hex token
 	 *
 	 * @return string
 	 */
-	static function createRandom(): string {
+	static function createRandom(int $bytesNum = 32): string {
 		return bin2hex(IllegalStateException::try(fn() => random_bytes(16)));
 	}
 
@@ -74,7 +74,7 @@ class TokenUtils {
 				$clock_seq_low, $node);
 	}
 
-	static function randomToken(int $bytesNum = 16): string {
+	static function randomToken(int $bytesNum = 32): string {
 		return base_convert(bin2hex(IllegalStateException::try(fn () => random_bytes($bytesNum))),16,36);
 	}
 }
