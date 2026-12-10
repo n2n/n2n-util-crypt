@@ -72,6 +72,44 @@ class SymmetricCryptUtilsTest extends TestCase {
 		SymmetricCryptUtils::decrypt($this->tamper($encryptedSecret, 'tag'), str_repeat('s', 32));
 	}
 
+	/**
+	 * @dataProvider truncatedTagLengths
+	 */
+	function testDecryptFailsIfTagIsTruncated(int $tagLength): void {
+		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
+		$truncatedTag = substr(base64_decode($encryptedSecret->tag, true), 0, $tagLength);
+
+		$this->expectException(DecryptionFailedException::class);
+		SymmetricCryptUtils::decrypt(new EncryptedSecret($encryptedSecret->nonce, base64_encode($truncatedTag),
+				$encryptedSecret->ciphertext), str_repeat('s', 32));
+	}
+
+	static function truncatedTagLengths(): array {
+		return ['15 bytes' => [15], '12 bytes' => [12], '8 bytes' => [8], '4 bytes' => [4], '1 byte' => [1],
+				'empty' => [0]];
+	}
+
+	function testEncryptedTagHasFullLength(): void {
+		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
+
+		$this->assertSame(SymmetricCryptUtils::TAG_LENGTH, strlen(base64_decode($encryptedSecret->tag, true)));
+	}
+
+	/**
+	 * @dataProvider encryptedSecretFieldNames
+	 */
+	function testDecryptFailsIfFieldIsNotBase64(string $field): void {
+		$data = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32))->toArray();
+		$data[$field] = '!!not-base64!!';
+
+		$this->expectException(DecryptionFailedException::class);
+		SymmetricCryptUtils::decrypt(EncryptedSecret::fromArray($data), str_repeat('s', 32));
+	}
+
+	static function encryptedSecretFieldNames(): array {
+		return ['nonce' => ['nonce'], 'tag' => ['tag'], 'ciphertext' => ['ciphertext']];
+	}
+
 	function testDecryptFailsIfNonceIsModified(): void {
 		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
 
