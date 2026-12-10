@@ -32,6 +32,65 @@ class SymmetricCryptUtilsTest extends TestCase {
 		$this->assertSame($encryptedSecret->toArray(), EncryptedSecret::fromJson($encryptedSecret->toJson())->toArray());
 	}
 
+	function testFromJsonRejectsInvalidJson(): void {
+		$this->expectException(AttributesException::class);
+
+		EncryptedSecret::fromJson('not json');
+	}
+
+	function testCompactStringRoundtrip(): void {
+		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
+		$compactString = $encryptedSecret->toCompactString();
+
+		$this->assertSame(base64_encode($encryptedSecret->nonce) . '.' . base64_encode($encryptedSecret->tag) . '.'
+				. base64_encode($encryptedSecret->ciphertext), $compactString);
+		$this->assertSame($encryptedSecret->toArray(), EncryptedSecret::fromCompactString($compactString)->toArray());
+		$this->assertSame('secret-data', SymmetricCryptUtils::decrypt(EncryptedSecret::fromCompactString($compactString),
+				str_repeat('s', 32))->reveal());
+	}
+
+	function testCompactStringNeedsNoHtmlEscaping(): void {
+		$compactString = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32))
+				->toCompactString();
+
+		$this->assertSame($compactString, htmlspecialchars($compactString, ENT_QUOTES));
+	}
+
+	/**
+	 * @dataProvider invalidCompactStrings
+	 */
+	function testFromCompactStringRejectsInvalidString(string $compactString): void {
+		$this->expectException(AttributesException::class);
+
+		EncryptedSecret::fromCompactString($compactString);
+	}
+
+	static function invalidCompactStrings(): array {
+		return ['empty' => [''], 'one part' => ['abc'], 'two parts' => ['a.b'], 'four parts' => ['a.b.c.d'],
+				'invalid base64' => ['!!.!!.!!']];
+	}
+
+	function testFieldsAreRawBytes(): void {
+		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
+
+		$this->assertSame(SymmetricCryptUtils::NONCE_LENGTH, strlen($encryptedSecret->nonce));
+		$this->assertSame(SymmetricCryptUtils::TAG_LENGTH, strlen($encryptedSecret->tag));
+		$this->assertSame(strlen('secret-data'), strlen($encryptedSecret->ciphertext));
+	}
+
+	function testRawBytesContainingSeparatorRoundtrip(): void {
+		$encryptedSecret = new EncryptedSecret("a.b\0", '...', "\xff.\x00");
+
+		$this->assertEquals($encryptedSecret, EncryptedSecret::fromCompactString($encryptedSecret->toCompactString()));
+		$this->assertEquals($encryptedSecret, EncryptedSecret::fromJson($encryptedSecret->toJson()));
+	}
+
+	function testDebugInfoShowsBase64(): void {
+		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
+
+		$this->assertSame($encryptedSecret->toArray(), $encryptedSecret->__debugInfo());
+	}
+
 	/**
 	 * @throws InvalidAttributeException
 	 * @throws MissingAttributeFieldException
@@ -77,10 +136,10 @@ class SymmetricCryptUtilsTest extends TestCase {
 	 */
 	function testDecryptFailsIfTagIsTruncated(int $tagLength): void {
 		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
-		$truncatedTag = substr(base64_decode($encryptedSecret->tag, true), 0, $tagLength);
+		$truncatedTag = substr($encryptedSecret->tag, 0, $tagLength);
 
 		$this->expectException(DecryptionFailedException::class);
-		SymmetricCryptUtils::decrypt(new EncryptedSecret($encryptedSecret->nonce, base64_encode($truncatedTag),
+		SymmetricCryptUtils::decrypt(new EncryptedSecret($encryptedSecret->nonce, $truncatedTag,
 				$encryptedSecret->ciphertext), str_repeat('s', 32));
 	}
 
@@ -92,18 +151,18 @@ class SymmetricCryptUtilsTest extends TestCase {
 	function testEncryptedTagHasFullLength(): void {
 		$encryptedSecret = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32));
 
-		$this->assertSame(SymmetricCryptUtils::TAG_LENGTH, strlen(base64_decode($encryptedSecret->tag, true)));
+		$this->assertSame(SymmetricCryptUtils::TAG_LENGTH, strlen($encryptedSecret->tag));
 	}
 
 	/**
 	 * @dataProvider encryptedSecretFieldNames
 	 */
-	function testDecryptFailsIfFieldIsNotBase64(string $field): void {
+	function testFromArrayRejectsInvalidBase64(string $field): void {
 		$data = SymmetricCryptUtils::encrypt(PlainSecret::from('secret-data'), str_repeat('s', 32))->toArray();
 		$data[$field] = '!!not-base64!!';
 
-		$this->expectException(DecryptionFailedException::class);
-		SymmetricCryptUtils::decrypt(EncryptedSecret::fromArray($data), str_repeat('s', 32));
+		$this->expectException(AttributesException::class);
+		EncryptedSecret::fromArray($data);
 	}
 
 	static function encryptedSecretFieldNames(): array {
