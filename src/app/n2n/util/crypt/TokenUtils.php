@@ -3,6 +3,7 @@
 namespace n2n\util\crypt;
 
 use n2n\util\ex\IllegalStateException;
+use n2n\util\BcMathUtils;
 
 class TokenUtils {
 
@@ -12,7 +13,7 @@ class TokenUtils {
 	 * @return string
 	 */
 	static function createRandom(int $bytesNum = 32): string {
-		return bin2hex(IllegalStateException::try(fn() => random_bytes(16)));
+		return bin2hex(IllegalStateException::try(fn() => random_bytes($bytesNum)));
 	}
 
 
@@ -74,7 +75,11 @@ class TokenUtils {
 				$clock_seq_low, $node);
 	}
 
+	static function randomHexToken(int $bytesNum = 32): string {
+		return self::createRandom($bytesNum);
+	}
+
 	static function randomToken(int $bytesNum = 32): string {
-		return base_convert(bin2hex(IllegalStateException::try(fn () => random_bytes($bytesNum))),16,36);
+		return BcMathUtils::baseConvert(self::createRandom($bytesNum), 16, 36);
 	}
 }

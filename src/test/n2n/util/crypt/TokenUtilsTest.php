@@ -7,6 +7,21 @@ use n2n\util\crypt\TokenUtils;
 
 class TokenUtilsTest extends TestCase {
 
+	function testRandomHexToken(): void {
+		// default: 32 bytes => 64 hex chars
+		$token = TokenUtils::randomHexToken();
+		$this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $token);
+
+		// custom lengths: 2 hex chars per byte
+		foreach ([1, 8, 16, 17, 64] as $bytesNum) {
+			$this->assertMatchesRegularExpression('/^[0-9a-f]{' . ($bytesNum * 2) . '}$/',
+					TokenUtils::randomHexToken($bytesNum));
+		}
+
+		// tokens are random
+		$this->assertNotEquals(TokenUtils::randomHexToken(), TokenUtils::randomHexToken());
+	}
+
 	function testRandomToken(): void {
 		$this->assertNotEquals(TokenUtils::randomToken(), TokenUtils::randomToken());
 		// @todo might be false
